@@ -8,6 +8,8 @@ import { navbarItems } from './config';
 const Navbar = (): JSX.Element => {
   const router = useRouter();
   const [word, setWord] = useState('');
+  // True while an IME (e.g. 注音) is still composing, so half-typed symbols are never searched.
+  const [isComposing, setIsComposing] = useState(false);
   const wordRef = useRef(word);
 
   const [showMenu, setShowNavigation] = useState(false);
@@ -40,6 +42,7 @@ const Navbar = (): JSX.Element => {
   }, [word]);
 
   useEffect(() => {
+    if (isComposing) return;
     if (router.pathname === '/') {
       const timer = setTimeout(() => {
         debouncedSearch(word);
@@ -47,10 +50,21 @@ const Navbar = (): JSX.Element => {
 
       return () => clearTimeout(timer);
     }
-  }, [word, router.pathname, debouncedSearch]);
+  }, [word, isComposing, router.pathname, debouncedSearch]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setWord(e.target.value);
+  };
+
+  const handleCompositionStart = () => {
+    setIsComposing(true);
+  };
+
+  // Browsers differ on whether the last change event comes before or after compositionend,
+  // so take the committed text from the input here as well.
+  const handleCompositionEnd = (e: React.CompositionEvent<HTMLInputElement>) => {
+    setIsComposing(false);
+    setWord(e.currentTarget.value);
   };
 
   const handleShowNavList = () => {
@@ -88,6 +102,8 @@ const Navbar = (): JSX.Element => {
                 <input
                   className={`input-search-word focus:shadow-outline focus:outline-none sm:w-52`}
                   onChange={handleInputChange}
+                  onCompositionStart={handleCompositionStart}
+                  onCompositionEnd={handleCompositionEnd}
                   placeholder="search"
                   inputMode="text"
                   type="text"
